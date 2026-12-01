@@ -45,8 +45,6 @@ import com.nairo.app.ui.components.SectionTitle
 import com.nairo.app.ui.components.StatusPill
 import com.nairo.app.ui.components.channelLabel
 import com.nairo.app.ui.components.plainClickable
-import com.nairo.app.ui.theme.Brand
-import com.nairo.app.ui.theme.BrandSoft
 import com.nairo.app.ui.theme.Canvas
 import com.nairo.app.ui.theme.Ink400
 import com.nairo.app.ui.theme.Ink500
@@ -111,9 +109,9 @@ fun MatchRulesScreen(
                     InfoLine("更新时间", rules.updatedAt.ifBlank { "—" })
                     InfoLine(
                         "规则条数",
-                        "监听 ${rules.watchPackages.size} · 收款词 ${rules.receiveKeywords.size} · " +
-                            "付款词 ${rules.outboundKeywords.size} · 忽略词 ${rules.ignoreKeywords.size} · " +
-                            "金额正则 ${rules.amountPatterns.size}",
+                        "监听 ${rules.watchPackages.size} · 忽略 ${rules.ignoreKeywords.size} · " +
+                            "匹配 ${rules.matchKeywords.size} · 清洗 ${rules.sanitizePatterns.size} · " +
+                            "金额 ${rules.amountPatterns.size}",
                     )
                 }
             }
@@ -150,16 +148,13 @@ fun MatchRulesScreen(
             }
         }
 
-        item { SectionTitle("收款关键词（命中即视为收款）") }
-        item { KeywordCard(rules.receiveKeywords, tone = Success, toneSoft = SuccessSoft) }
-
-        item { SectionTitle("付款关键词（出账，不上报）") }
-        item { KeywordCard(rules.outboundKeywords, tone = Brand, toneSoft = BrandSoft) }
-
-        item { SectionTitle("忽略关键词（命中即丢弃）") }
+        item { SectionTitle("① 忽略关键词（命中则丢弃）") }
         item { KeywordCard(rules.ignoreKeywords, tone = Ink500, toneSoft = Track) }
 
-        item { SectionTitle("文本清洗正则") }
+        item { SectionTitle("② 匹配关键词（须命中其一）") }
+        item { KeywordCard(rules.matchKeywords, tone = Success, toneSoft = SuccessSoft) }
+
+        item { SectionTitle("③ 文本清洗正则") }
         item {
             RegexCard(
                 rules.sanitizePatterns.mapIndexed { i, p -> "规则 ${i + 1}" to p },
@@ -167,7 +162,7 @@ fun MatchRulesScreen(
             )
         }
 
-        item { SectionTitle("金额提取正则") }
+        item { SectionTitle("④ 金额提取正则") }
         item {
             RegexCard(
                 rules.amountPatterns.map { p -> "${p.name} · 第 ${p.group} 组" to p.regex },

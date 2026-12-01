@@ -15,4 +15,10 @@ data class NotificationEvent(
     val channelHint: String,
     val amountHint: String?,
     val rawKey: String,
+    /** 是否应按收款上报 */
+    val matched: Boolean = false,
+    /** [com.nairo.app.util.MatchVerdict.Status] */
+    val matchStatus: String = "",
+    /** 给人看的匹配 / 不匹配原因 */
+    val matchReason: String = "",
 )

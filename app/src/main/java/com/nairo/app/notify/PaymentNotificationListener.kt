@@ -55,14 +55,9 @@ class PaymentNotificationListener : NotificationListenerService() {
 
         val ticker = notification.tickerText?.toString().orEmpty()
         if (title.isBlank() && body.isBlank() && ticker.isBlank()) return
-        if (!paymentHintParser.shouldCapture(packageName, title, body, ticker)) return
-        // 无金额的「收款相关」噪声（汇总角标、纯文案等）直接丢弃
-        val amount = paymentHintParser.amountHint(title, body, ticker)?.trim().orEmpty()
-        if (amount.isEmpty()) return
-        // 金额为 0 不是收款（如营销文案「今日0元领」「¥0」），丢弃
-        val amountValue = amount.toBigDecimalOrNull()
-        if (amountValue == null || amountValue <= java.math.BigDecimal.ZERO) return
 
+        // 监听包内通知一律入库，便于「全部通知」排查；仅 matched 才上报
+        val verdict = paymentHintParser.evaluate(packageName, title, body, ticker)
         val event = NotificationEvent(
             packageName = packageName,
             appLabel = resolveLabel(packageName),
@@ -71,12 +66,15 @@ class PaymentNotificationListener : NotificationListenerService() {
             ticker = ticker,
             postedAt = sbn.postTime.takeIf { it > 0 } ?: System.currentTimeMillis(),
             channelHint = paymentHintParser.channelHint(packageName, title, body),
-            amountHint = amount,
+            amountHint = verdict.amountHint,
             rawKey = "${packageName}|${sbn.id}|${sbn.postTime}|$title|$body",
+            matched = verdict.matched,
+            matchStatus = verdict.status,
+            matchReason = verdict.reason,
         )
 
         scope.launch {
-            if (repository.saveIfNew(event)) {
+            if (repository.saveIfNew(event) && event.matched) {
                 pushSync.enqueueFromEvent(event)
             }
         }

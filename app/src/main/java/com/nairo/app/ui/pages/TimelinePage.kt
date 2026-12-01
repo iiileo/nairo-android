@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +50,7 @@ import com.nairo.app.sync.PushSyncEngine
 import com.nairo.app.ui.components.ChannelAvatar
 import com.nairo.app.ui.components.EmptyState
 import com.nairo.app.ui.components.NCard
+import com.nairo.app.ui.components.NDialog
 import com.nairo.app.ui.components.NairoIcons
 import com.nairo.app.ui.components.PageHeader
 import com.nairo.app.ui.components.PillAction
@@ -56,7 +58,6 @@ import com.nairo.app.ui.components.plainClickable
 import com.nairo.app.ui.components.Segmented
 import com.nairo.app.ui.components.StatusPill
 import com.nairo.app.ui.components.channelLabel
-import com.nairo.app.ui.theme.AlipayBlue
 import com.nairo.app.ui.theme.Brand
 import com.nairo.app.ui.theme.BrandDeep
 import com.nairo.app.ui.theme.BrandLight
@@ -69,6 +70,7 @@ import com.nairo.app.ui.theme.Success
 import com.nairo.app.ui.theme.SuccessSoft
 import com.nairo.app.ui.theme.Warn
 import com.nairo.app.ui.theme.WarnSoft
+import com.nairo.app.util.MatchVerdict
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -85,7 +87,9 @@ fun TimelinePage(
     onClear: () -> Unit,
     onGoDevices: () -> Unit,
 ) {
-    var tabIndex by rememberSaveable { mutableIntStateOf(0) }
+    // 默认看「全部通知」，方便排查匹配问题
+    var tabIndex by rememberSaveable { mutableIntStateOf(1) }
+    var detailEvent by remember { mutableStateOf<NotificationEvent?>(null) }
     val context = LocalContext.current
     val failedCount = pushItems.count { it.status == PushOutbox.STATUS_FAILED }
 
@@ -95,11 +99,54 @@ fun TimelinePage(
             appendLine(event.title)
             appendLine(event.body)
             if (!event.amountHint.isNullOrBlank()) appendLine("金额: ¥${event.amountHint}")
+            appendLine("匹配: ${matchLabel(event)}")
+            if (event.matchReason.isNotBlank()) appendLine("原因: ${event.matchReason}")
             append("时间: ${formatTime(event.postedAt)}")
         }
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("nairo_notify", text))
         Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+    }
+
+    detailEvent?.let { event ->
+        NDialog(
+            title = if (event.matched) "已匹配收款" else "未匹配说明",
+            onDismiss = { detailEvent = null },
+            confirmText = "复制",
+            onConfirm = {
+                copyEvent(event)
+                detailEvent = null
+            },
+            dismissText = "关闭",
+        ) {
+            Text(
+                matchLabel(event),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (event.matched) Success else Warn,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                event.matchReason.ifBlank { "暂无诊断信息（可能是升级前的旧记录）" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = Ink500,
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(event.title, style = MaterialTheme.typography.titleSmall, color = Ink900)
+            if (event.body.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(event.body, style = MaterialTheme.typography.bodyMedium, color = Ink500)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "${event.appLabel} · ${formatTime(event.postedAt)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = Ink400,
+            )
+            if (!event.amountHint.isNullOrBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text("解析金额 ¥${event.amountHint}", style = MaterialTheme.typography.labelLarge, color = Brand)
+            }
+        }
     }
 
     LazyColumn(
@@ -158,12 +205,12 @@ fun TimelinePage(
                     EmptyState(
                         icon = NairoIcons.Bell,
                         title = "暂无通知",
-                        body = "收到的支付类通知会显示在这里，\n点按可复制内容。",
+                        body = "微信 / 支付宝的通知会出现在这里。\n点按可查看是否匹配及原因。",
                     )
                 }
             } else {
                 items(events, key = { "e${it.id}" }) { item ->
-                    NotificationRow(item = item, onClick = { copyEvent(item) })
+                    NotificationRow(item = item, onClick = { detailEvent = item })
                 }
             }
         }
@@ -374,6 +421,7 @@ private fun PushRow(item: PushOutbox, onRetry: () -> Unit) {
 
 @Composable
 private fun NotificationRow(item: NotificationEvent, onClick: () -> Unit) {
+    val (label, fg, bg) = matchPill(item)
     NCard(radius = 18.dp, onClick = onClick) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
             ChannelAvatar(item.channelHint.ifBlank { item.packageName })
@@ -388,14 +436,8 @@ private fun NotificationRow(item: NotificationEvent, onClick: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (!item.amountHint.isNullOrBlank()) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "¥${item.amountHint}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = Brand,
-                        )
-                    }
+                    Spacer(Modifier.width(8.dp))
+                    StatusPill(label, fg, bg, dot = true)
                 }
                 if (item.body.isNotBlank()) {
                     Text(
@@ -406,14 +448,55 @@ private fun NotificationRow(item: NotificationEvent, onClick: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    "${item.appLabel} · ${formatTime(item.postedAt)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Ink400,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${item.appLabel} · ${formatTime(item.postedAt)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Ink400,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!item.amountHint.isNullOrBlank()) {
+                        Text(
+                            "¥${item.amountHint}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (item.matched) Brand else Ink400,
+                        )
+                    }
+                }
+                if (!item.matched && item.matchReason.isNotBlank()) {
+                    Text(
+                        item.matchReason,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Warn,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
+}
+
+private fun matchLabel(event: NotificationEvent): String = when {
+    event.matched -> "已匹配"
+    event.matchStatus.isBlank() -> "未知"
+    else -> MatchVerdict(
+        matched = false,
+        status = event.matchStatus,
+        reason = event.matchReason,
+    ).statusLabel()
+}
+
+private fun matchPill(event: NotificationEvent): Triple<String, Color, Color> = when {
+    event.matched -> Triple("已匹配", Success, SuccessSoft)
+    event.matchStatus == MatchVerdict.Status.IGNORED -> Triple("已忽略", Ink500, Color(0xFFF1F5F9))
+    event.matchStatus == MatchVerdict.Status.NO_AMOUNT ||
+        event.matchStatus == MatchVerdict.Status.ZERO_AMOUNT ||
+        event.matchStatus == MatchVerdict.Status.BAD_AMOUNT -> Triple(matchLabel(event), Warn, WarnSoft)
+    event.matchStatus.isBlank() -> Triple("未知", Ink500, Color(0xFFF1F5F9))
+    else -> Triple(matchLabel(event), Ink500, Color(0xFFF1F5F9))
 }
 
 /* ───────────── 工具 ───────────── */

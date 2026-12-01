@@ -10,6 +10,7 @@ import javax.inject.Singleton
 
 data class MatchRulesSnapshot(
     val rules: AppMatchRules,
+    /** true = 使用已缓存的云端配置；false = App 内置 DEFAULT */
     val fromServer: Boolean,
     val rawJson: String = "",
 )

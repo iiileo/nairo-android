@@ -73,6 +73,7 @@ class PushSyncEngine @Inject constructor(
     }
 
     suspend fun enqueueFromEvent(event: NotificationEvent) {
+        if (!event.matched) return
         val amount = event.amountHint?.trim().orEmpty()
         val channel = event.channelHint.trim().lowercase()
         if (amount.isEmpty() || (channel != "wechat" && channel != "alipay")) return

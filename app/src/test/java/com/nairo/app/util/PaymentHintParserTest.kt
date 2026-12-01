@@ -7,6 +7,53 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PaymentHintParserTest {
+
+    @Test
+    fun evaluateMatchedWechat() {
+        val v = PaymentHintParser.evaluate(
+            PaymentHintParser.Packages.WECHAT,
+            "微信收款助手",
+            "个人收款码到账¥2.00",
+            "",
+        )
+        assertTrue(v.matched)
+        assertEquals(MatchVerdict.Status.MATCHED, v.status)
+        assertEquals("2.00", v.amountHint)
+    }
+
+    @Test
+    fun evaluateIgnoresOutboundPayment() {
+        val v = PaymentHintParser.evaluate(
+            PaymentHintParser.Packages.WECHAT,
+            "微信支付",
+            "你已支付10.00元给商户",
+            "",
+        )
+        assertFalse(v.matched)
+        assertEquals(MatchVerdict.Status.IGNORED, v.status)
+    }
+
+    @Test
+    fun evaluateExplainsIgnoreAndNoAmount() {
+        val ignored = PaymentHintParser.evaluate(
+            PaymentHintParser.Packages.WECHAT,
+            "微信收款助手",
+            "昨日收款3笔，总计0.30元",
+            "",
+        )
+        assertFalse(ignored.matched)
+        assertEquals(MatchVerdict.Status.IGNORED, ignored.status)
+
+        val chat = PaymentHintParser.evaluate(
+            PaymentHintParser.Packages.WECHAT,
+            "张三",
+            "晚上一起吃饭吗",
+            "",
+        )
+        assertFalse(chat.matched)
+        assertEquals(MatchVerdict.Status.NO_MATCH, chat.status)
+    }
+
     @Test
     fun ignoreWechatYesterdaySummary() {
         val title = "微信收款助手"
