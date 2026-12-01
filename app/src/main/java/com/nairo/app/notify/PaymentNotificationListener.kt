@@ -64,30 +64,42 @@ class PaymentNotificationListener : NotificationListenerService() {
             val d = deps() ?: return
             val packageName = sbn.packageName.orEmpty()
             if (packageName == applicationContext.packageName) return
+            // 「全部通知」：微信 / 支付宝一律显示，不再按文案/ongoing/金额过滤
             if (!d.parser.isWatchPackage(packageName)) return
 
-            val notification = sbn.notification ?: return
-            val extras = notification.extras ?: return
-            val title = readTitle(extras)
-            val body = readBody(extras)
-            val ticker = notification.tickerText?.toString().orEmpty()
-            // 常驻/无文案的占位通知跳过；有文案的 ongoing 仍入库（部分 ROM 收款通知带 ongoing）
-            if (title.isBlank() && body.isBlank() && ticker.isBlank()) return
+            val notification = sbn.notification
+            val extras = notification?.extras
+            val title = extras?.let { readTitle(it) }.orEmpty()
+            val body = extras?.let { readBody(it) }.orEmpty()
+            val ticker = notification?.tickerText?.toString().orEmpty()
+            val flags = notification?.flags ?: 0
+            val ongoing = sbn.isOngoing || (flags and Notification.FLAG_ONGOING_EVENT) != 0
 
             val verdict = d.parser.evaluate(packageName, title, body, ticker)
+            val reason = buildString {
+                append(verdict.reason)
+                if (ongoing) {
+                    if (isNotEmpty()) append("；")
+                    append("系统标记为常驻通知")
+                }
+                if (title.isBlank() && body.isBlank() && ticker.isBlank()) {
+                    if (isNotEmpty()) append("；")
+                    append("无标题/正文/ticker（仍展示）")
+                }
+            }
             val event = NotificationEvent(
                 packageName = packageName,
                 appLabel = resolveLabel(packageName),
-                title = title.ifBlank { "（无标题）" },
+                title = title.ifBlank { if (ongoing) "（常驻通知）" else "（无标题）" },
                 body = body.ifBlank { ticker.ifBlank { "（无内容）" } },
                 ticker = ticker,
                 postedAt = sbn.postTime.takeIf { it > 0 } ?: System.currentTimeMillis(),
                 channelHint = d.parser.channelHint(packageName, title, body),
                 amountHint = verdict.amountHint,
-                rawKey = "${packageName}|${sbn.id}|${sbn.postTime}|$title|$body",
+                rawKey = "${packageName}|${sbn.id}|${sbn.postTime}|$title|$body|$ticker|${sbn.key}",
                 matched = verdict.matched,
                 matchStatus = verdict.status,
-                matchReason = verdict.reason,
+                matchReason = reason.ifBlank { verdict.reason },
             )
 
             ensureScope()

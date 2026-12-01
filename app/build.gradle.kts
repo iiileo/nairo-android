@@ -58,8 +58,8 @@ android {
         applicationId = "com.nairo.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 26
-        versionName = "1.4.5"
+        versionCode = 27
+        versionName = "1.4.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

@@ -205,7 +205,7 @@ fun TimelinePage(
                     EmptyState(
                         icon = NairoIcons.Bell,
                         title = "暂无通知",
-                        body = "微信 / 支付宝的通知会出现在这里。\n点按可查看是否匹配及原因。",
+                        body = "微信 / 支付宝的全部通知都会出现在这里，\n点按可查看是否匹配及原因。",
                     )
                 }
             } else {
