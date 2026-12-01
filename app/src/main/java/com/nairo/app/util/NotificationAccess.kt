@@ -15,8 +15,12 @@ object NotificationAccess {
         ) ?: return false
         if (TextUtils.isEmpty(flat)) return false
         val expected = ComponentName(context, PaymentNotificationListener::class.java)
+        val pkg = context.packageName
+        val cls = PaymentNotificationListener::class.java.name
         return flat.split(':').any { piece ->
-            ComponentName.unflattenFromString(piece)?.let { it == expected } == true
+            val cn = ComponentName.unflattenFromString(piece) ?: return@any false
+            cn == expected ||
+                (cn.packageName == pkg && (cn.className == cls || cn.className.endsWith(".PaymentNotificationListener")))
         }
     }
 

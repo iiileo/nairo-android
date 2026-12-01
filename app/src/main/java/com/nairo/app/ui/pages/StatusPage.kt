@@ -72,7 +72,11 @@ fun StatusPage(
                     tint = WechatGreen,
                     tileBackground = WechatSoft,
                     title = "通知使用权",
-                    detail = if (uiState.listenerEnabled) "正在监听收款通知" else "未开启，无法读取收款通知",
+                    detail = if (uiState.listenerEnabled) {
+                        "正在监听。若无记录：关闭后再打开本开关"
+                    } else {
+                        "未开启，无法读取收款通知"
+                    },
                     onClick = onOpenListenerSettings,
                     trailing = { StateTrailing(uiState.listenerEnabled, "去开启") },
                 )

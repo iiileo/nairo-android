@@ -48,6 +48,10 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+            <!-- 明确接收全部类型，避免系统默认过滤掉 silent/ongoing -->
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="conversations|alerting|silent|ongoing" />
         </service>
 
         <service

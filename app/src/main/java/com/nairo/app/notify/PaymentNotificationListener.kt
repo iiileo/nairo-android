@@ -6,13 +6,16 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import com.nairo.app.data.NotificationRepository
 import com.nairo.app.data.local.NotificationEvent
 import com.nairo.app.sync.PushSyncEngine
 import com.nairo.app.util.PaymentHintParser
 import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -25,11 +28,25 @@ class PaymentNotificationListener : NotificationListenerService() {
     @Inject lateinit var pushSync: PushSyncEngine
     @Inject lateinit var paymentHintParser: PaymentHintParser
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        pushSync.start()
+        ensureScope()
+        deps()?.pushSync?.start()
+        // 断线重连时把状态栏里已有通知扫一遍，避免「已经弹出但没入库」
+        runCatching {
+            val active = activeNotifications ?: emptyArray()
+            for (sbn in active) {
+                handlePosted(sbn)
+            }
+        }.onFailure { Log.w(TAG, "scan active notifications failed", it) }
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        // 尽量请求系统重新绑定（国产 ROM 升级后常见掉线）
+        runCatching { requestRebind(applicationContext) }
     }
 
     override fun onDestroy() {
@@ -38,45 +55,108 @@ class PaymentNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn == null || sbn.isOngoing) return
-        val packageName = sbn.packageName.orEmpty()
-        if (!paymentHintParser.isWatchPackage(packageName)) return
-        if (packageName == applicationContext.packageName) return
+        handlePosted(sbn)
+    }
 
-        val notification = sbn.notification ?: return
-        val extras = notification.extras ?: return
+    private fun handlePosted(sbn: StatusBarNotification?) {
+        if (sbn == null) return
+        try {
+            val d = deps() ?: return
+            val packageName = sbn.packageName.orEmpty()
+            if (packageName == applicationContext.packageName) return
+            if (!d.parser.isWatchPackage(packageName)) return
 
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val body = sequenceOf(
+            val notification = sbn.notification ?: return
+            val extras = notification.extras ?: return
+            val title = readTitle(extras)
+            val body = readBody(extras)
+            val ticker = notification.tickerText?.toString().orEmpty()
+            // 常驻/无文案的占位通知跳过；有文案的 ongoing 仍入库（部分 ROM 收款通知带 ongoing）
+            if (title.isBlank() && body.isBlank() && ticker.isBlank()) return
+
+            val verdict = d.parser.evaluate(packageName, title, body, ticker)
+            val event = NotificationEvent(
+                packageName = packageName,
+                appLabel = resolveLabel(packageName),
+                title = title.ifBlank { "（无标题）" },
+                body = body.ifBlank { ticker.ifBlank { "（无内容）" } },
+                ticker = ticker,
+                postedAt = sbn.postTime.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                channelHint = d.parser.channelHint(packageName, title, body),
+                amountHint = verdict.amountHint,
+                rawKey = "${packageName}|${sbn.id}|${sbn.postTime}|$title|$body",
+                matched = verdict.matched,
+                matchStatus = verdict.status,
+                matchReason = verdict.reason,
+            )
+
+            ensureScope()
+            scope.launch {
+                if (d.repository.saveIfNew(event) && event.matched) {
+                    d.pushSync.enqueueFromEvent(event)
+                }
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "handlePosted failed pkg=${sbn.packageName}", t)
+        }
+    }
+
+    private fun readTitle(extras: android.os.Bundle): String {
+        val candidates = sequenceOf(
+            extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString(),
+        )
+        return candidates.filterNotNull().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    }
+
+    private fun readBody(extras: android.os.Bundle): String {
+        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
+            .orEmpty()
+        val parts = sequenceOf(
             extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
             extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
             extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString(),
-        ).filterNotNull().filter { it.isNotBlank() }.distinct().joinToString("\n")
+            extras.getCharSequence(Notification.EXTRA_INFO_TEXT)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString(),
+        ).filterNotNull().map { it.trim() }.filter { it.isNotEmpty() } + lines
+        return parts.distinct().joinToString("\n")
+    }
 
-        val ticker = notification.tickerText?.toString().orEmpty()
-        if (title.isBlank() && body.isBlank() && ticker.isBlank()) return
+    private data class Deps(
+        val repository: NotificationRepository,
+        val pushSync: PushSyncEngine,
+        val parser: PaymentHintParser,
+    )
 
-        // 监听包内通知一律入库，便于「全部通知」排查；仅 matched 才上报
-        val verdict = paymentHintParser.evaluate(packageName, title, body, ticker)
-        val event = NotificationEvent(
-            packageName = packageName,
-            appLabel = resolveLabel(packageName),
-            title = title.ifBlank { "（无标题）" },
-            body = body.ifBlank { ticker.ifBlank { "（无内容）" } },
-            ticker = ticker,
-            postedAt = sbn.postTime.takeIf { it > 0 } ?: System.currentTimeMillis(),
-            channelHint = paymentHintParser.channelHint(packageName, title, body),
-            amountHint = verdict.amountHint,
-            rawKey = "${packageName}|${sbn.id}|${sbn.postTime}|$title|$body",
-            matched = verdict.matched,
-            matchStatus = verdict.status,
-            matchReason = verdict.reason,
-        )
+    private fun deps(): Deps? {
+        if (this::repository.isInitialized &&
+            this::pushSync.isInitialized &&
+            this::paymentHintParser.isInitialized
+        ) {
+            return Deps(repository, pushSync, paymentHintParser)
+        }
+        return runCatching {
+            val ep = EntryPointAccessors.fromApplication(
+                applicationContext,
+                ListenerEntryPoint::class.java,
+            )
+            Deps(
+                repository = ep.notificationRepository(),
+                pushSync = ep.pushSyncEngine(),
+                parser = ep.paymentHintParser(),
+            )
+        }.getOrElse {
+            Log.e(TAG, "deps not ready", it)
+            null
+        }
+    }
 
-        scope.launch {
-            if (repository.saveIfNew(event) && event.matched) {
-                pushSync.enqueueFromEvent(event)
-            }
+    private fun ensureScope() {
+        val job = scope.coroutineContext[Job]
+        if (job == null || !job.isActive) {
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         }
     }
 
@@ -90,10 +170,28 @@ class PaymentNotificationListener : NotificationListenerService() {
         }
 
     companion object {
+        private const val TAG = "NairoNotify"
+
         fun requestRebind(context: android.content.Context) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
-            val cn = ComponentName(context, PaymentNotificationListener::class.java)
-            requestRebind(cn)
+            val app = context.applicationContext
+            val cn = ComponentName(app, PaymentNotificationListener::class.java)
+            // 升级后部分 ROM 不会自动重绑：先开关组件再 requestRebind
+            runCatching {
+                val pm = app.packageManager
+                pm.setComponentEnabledSetting(
+                    cn,
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+                pm.setComponentEnabledSetting(
+                    cn,
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                runCatching { requestRebind(cn) }
+            }
         }
     }
 }

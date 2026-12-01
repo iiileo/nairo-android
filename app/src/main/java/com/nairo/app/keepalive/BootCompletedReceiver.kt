@@ -3,6 +3,8 @@ package com.nairo.app.keepalive
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.nairo.app.notify.PaymentNotificationListener
+import com.nairo.app.util.NotificationAccess
 
 class BootCompletedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -14,13 +16,18 @@ class BootCompletedReceiver : BroadcastReceiver() {
         ) {
             return
         }
-        val prefs = context.applicationContext.getSharedPreferences(
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(
             KeepAliveController.PREFS,
             Context.MODE_PRIVATE,
         )
         val enabled = prefs.getBoolean(KeepAliveController.KEY_ENABLED, true)
         if (enabled) {
-            KeepAliveService.start(context.applicationContext)
+            KeepAliveService.start(app)
+        }
+        // 升级 / 开机后强制尝试重绑通知监听
+        if (NotificationAccess.isEnabled(app)) {
+            PaymentNotificationListener.requestRebind(app)
         }
     }
 }
