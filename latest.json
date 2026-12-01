@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "package": "com.nairo.app",
+  "version_name": "1.4.4",
+  "version_code": 25,
+  "min_sdk": 24,
+  "tag": "v1.4.4",
+  "published_at": "2026-12-01T11:17:45Z",
+  "notes": "Release 1.4.4: 全部通知展示监听包内所有通知及匹配状态，点击可查看不匹配原因；匹配规则简化为忽略→匹配→清洗→金额四步，云端配置优先于内置。",
+  "force": false,
+  "mirrors": [
+    "https://gh-proxy.com/"
+  ],
+  "apk": {
+    "name": "nairo-app-1.4.4-release.apk",
+    "size": 9808718,
+    "sha256": "157f3a33fc4b53473e4ef5fed3e7196fae74102d87d460a6f01ead609c00781a",
+    "url": "https://github.com/iiileo/nairo-android/releases/download/v1.4.4/nairo-app-1.4.4-release.apk"
+  }
+}
