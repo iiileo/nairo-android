@@ -1,20 +1,20 @@
 {
   "schema": 1,
   "package": "com.nairo.app",
-  "version_name": "1.4.5",
-  "version_code": 26,
+  "version_name": "1.4.6",
+  "version_code": 27,
   "min_sdk": 24,
-  "tag": "v1.4.5",
+  "tag": "v1.4.6",
   "published_at": "2026-12-01T11:28:07Z",
-  "notes": "Release 1.4.5: 修复通知监听易失效——取消 ongoing 误过滤、补齐通知文案字段、连接时扫描活动通知、升级后强制重绑；设置页提示开关通知使用权。",
+  "notes": "Release 1.4.6: 全部通知只按包名过滤，微信/支付宝通知一律展示（含无文案、常驻），匹配结果仅作标记不上报过滤。",
   "force": false,
   "mirrors": [
     "https://gh-proxy.com/"
   ],
   "apk": {
-    "name": "nairo-app-1.4.5-release.apk",
-    "size": 9808810,
-    "sha256": "cd3ea0e29a3f3e11125e0182903fc3d862926bca7f70f277d004ccd336c8f931",
-    "url": "https://github.com/iiileo/nairo-android/releases/download/v1.4.5/nairo-app-1.4.5-release.apk"
+    "name": "nairo-app-1.4.6-release.apk",
+    "size": 9808806,
+    "sha256": "f45fc0a5bc2c143899103b1f7cac29d097f2cdd93064efd1d8d3a39c3e09e7d6",
+    "url": "https://github.com/iiileo/nairo-android/releases/download/v1.4.6/nairo-app-1.4.6-release.apk"
   }
 }
