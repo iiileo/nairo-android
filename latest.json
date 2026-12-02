@@ -1,20 +1,20 @@
 {
   "schema": 1,
   "package": "com.nairo.app",
-  "version_name": "1.4.6",
-  "version_code": 27,
+  "version_name": "1.4.7",
+  "version_code": 28,
   "min_sdk": 24,
-  "tag": "v1.4.6",
-  "published_at": "2026-12-01T11:28:07Z",
-  "notes": "Release 1.4.6: 全部通知只按包名过滤，微信/支付宝通知一律展示（含无文案、常驻），匹配结果仅作标记不上报过滤。",
+  "tag": "v1.4.7",
+  "published_at": "2026-12-02T13:21:55Z",
+  "notes": "Release 1.4.7: 时间展示统一为 YYYY-MM-DD HH:mm:ss。",
   "force": false,
   "mirrors": [
     "https://gh-proxy.com/"
   ],
   "apk": {
-    "name": "nairo-app-1.4.6-release.apk",
+    "name": "nairo-app-1.4.7-release.apk",
     "size": 9808806,
-    "sha256": "f45fc0a5bc2c143899103b1f7cac29d097f2cdd93064efd1d8d3a39c3e09e7d6",
-    "url": "https://github.com/iiileo/nairo-android/releases/download/v1.4.6/nairo-app-1.4.6-release.apk"
+    "sha256": "f5f0df202150ce9b4e88dd06b3c1bfb62d9ca5c4ab92024415cac1055370495e",
+    "url": "https://github.com/iiileo/nairo-android/releases/download/v1.4.7/nairo-app-1.4.7-release.apk"
   }
 }
