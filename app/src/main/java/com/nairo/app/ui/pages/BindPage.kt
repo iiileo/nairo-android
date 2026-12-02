@@ -51,9 +51,7 @@ import com.nairo.app.ui.theme.SuccessSoft
 import com.nairo.app.ui.theme.Track
 import com.nairo.app.ui.theme.WechatGreen
 import com.nairo.app.ui.theme.WechatSoft
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.nairo.app.util.formatDateTime
 
 @Composable
 fun BindPage(
@@ -201,6 +199,6 @@ private fun heartbeatText(acc: BoundAccount): String {
         diff < 10_000 -> "刚刚同步"
         diff < 60_000 -> "${diff / 1000} 秒前同步"
         diff < 3_600_000 -> "${diff / 60_000} 分钟前同步"
-        else -> "最近同步 " + SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(at))
+        else -> "最近同步 " + formatDateTime(at)
     }
 }

@@ -106,7 +106,7 @@ fun MatchRulesScreen(
                         }
                     }
                     InfoLine("版本", "v${rules.version}")
-                    InfoLine("更新时间", rules.updatedAt.ifBlank { "—" })
+                    InfoLine("更新时间", com.nairo.app.util.formatDateTime(rules.updatedAt))
                     InfoLine(
                         "规则条数",
                         "监听 ${rules.watchPackages.size} · 忽略 ${rules.ignoreKeywords.size} · " +

@@ -144,7 +144,11 @@ fun StatusPage(
                     tileBackground = BrandSoft,
                     title = if (matchRules.fromServer) "识别规则 · 已同步" else "识别规则 · 内置",
                     detail = "版本 ${matchRules.rules.version}" +
-                        (if (matchRules.rules.updatedAt.isNotBlank()) " · ${matchRules.rules.updatedAt}" else "") +
+                        (if (matchRules.rules.updatedAt.isNotBlank()) {
+                            " · ${com.nairo.app.util.formatDateTime(matchRules.rules.updatedAt)}"
+                        } else {
+                            ""
+                        }) +
                         " · 点击查看",
                     onClick = onOpenMatchRules,
                     trailing = { ChevronTrailing() },

@@ -71,11 +71,9 @@ import com.nairo.app.ui.theme.SuccessSoft
 import com.nairo.app.ui.theme.Warn
 import com.nairo.app.ui.theme.WarnSoft
 import com.nairo.app.util.MatchVerdict
+import com.nairo.app.util.formatDateTime
 import java.math.BigDecimal
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun TimelinePage(
@@ -520,7 +518,4 @@ private fun startOfToday(): Long = Calendar.getInstance().apply {
     set(Calendar.MILLISECOND, 0)
 }.timeInMillis
 
-private fun formatTime(epoch: Long): String {
-    val pattern = if (epoch >= startOfToday()) "今天 HH:mm:ss" else "MM-dd HH:mm"
-    return SimpleDateFormat(pattern, Locale.CHINA).format(Date(epoch))
-}
+private fun formatTime(epoch: Long): String = formatDateTime(epoch)
