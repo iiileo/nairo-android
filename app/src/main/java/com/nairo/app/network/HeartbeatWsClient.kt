@@ -53,12 +53,23 @@ class HeartbeatWsClient @Inject constructor(
     }
 
     suspend fun ensureAndPing(account: BoundAccount, configVer: String = ""): Result {
+        val session = ensureSession(account) ?: return Result(false, "ws_open_timeout")
+        return session.sendHeartbeat(account, configVer, identity.id)
+    }
+
+    /** 确保连接后发送设备通知；不阻塞等待 ack。 */
+    suspend fun ensureAndNotify(account: BoundAccount, payload: org.json.JSONObject): Boolean {
+        val session = ensureSession(account) ?: return false
+        return session.sendNotify(account, identity.id, payload)
+    }
+
+    private suspend fun ensureSession(account: BoundAccount): Session? {
         val url = account.resolvedHeartbeatWsUrl()
-        if (url.isBlank()) return Result(false, "no_ws_url")
+        if (url.isBlank()) return null
 
         val existing = sessions[account.callbackId]
         if (existing != null && existing.isOpen()) {
-            return existing.sendHeartbeat(account, configVer, identity.id)
+            return existing
         }
         existing?.close()
         sessions.remove(account.callbackId)
@@ -73,9 +84,9 @@ class HeartbeatWsClient @Inject constructor(
         if (!opened) {
             session.close()
             sessions.remove(account.callbackId)
-            return Result(false, "ws_open_timeout")
+            return null
         }
-        return session.sendHeartbeat(account, configVer, identity.id)
+        return session
     }
 
     private class Session(val callbackId: String) {
@@ -93,6 +104,9 @@ class HeartbeatWsClient @Inject constructor(
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val obj = runCatching { JSONObject(text) }.getOrNull()
+                val typ = obj?.optString("type").orEmpty()
+                // notify_ack 不参与心跳等待
+                if (typ == "notify_ack") return
                 val ok = obj?.optBoolean("ok", false) == true
                 val err = obj?.optString("error").orEmpty()
                 pending?.complete(
@@ -152,6 +166,29 @@ class HeartbeatWsClient @Inject constructor(
                 return Result(false, "send_failed")
             }
             return withTimeoutOrNull(8_000L) { wait.await() } ?: Result(false, "pong_timeout")
+        }
+
+        /** 实时上报设备通知到服务端（再转 Console）；失败即丢弃，不做本地重试。 */
+        fun sendNotify(account: BoundAccount, deviceId: String, payload: JSONObject): Boolean {
+            val ws = socket ?: return false
+            if (!isOpen()) return false
+            val t = System.currentTimeMillis() / 1000
+            val nonce = "nt_${t}_${UUID.randomUUID().toString().take(8)}"
+            val sign = AppSigner.heartbeatSign(account.callbackId, t, nonce, account.secret)
+            val body = JSONObject()
+                .put("type", "notify")
+                .put("callback_id", account.callbackId)
+                .put("t", t)
+                .put("nonce", nonce)
+                .put("sign", sign)
+                .put("conn_type", "ws")
+                .put("device_id", deviceId)
+            val keys = payload.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                body.put(k, payload.get(k))
+            }
+            return ws.send(body.toString())
         }
 
         fun close() {

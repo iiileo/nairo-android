@@ -2,12 +2,12 @@ package com.nairo.app.update
 
 /**
  * 更新信息与安装包的下载地址。
- * 加速方式：在原始 GitHub 地址前加 gh-proxy 前缀（https://gh-proxy.com/https://github.com/...）。
+ * 加速方式：在原始 GitHub 地址前加 gh-proxy 前缀（https://edgeone.gh-proxy.com/https://github.com/...）。
  * Fork 发版时请同时修改 [REPO] 与 CI 中的 RELEASE_REPO。
  */
 object UpdateSources {
     const val REPO = "iiileo/nairo-android"
-    const val DEFAULT_MIRROR = "https://gh-proxy.com/"
+    const val DEFAULT_MIRROR = "https://edgeone.gh-proxy.com/"
 
     private const val MANIFEST_RELEASE =
         "https://github.com/$REPO/releases/latest/download/latest.json"

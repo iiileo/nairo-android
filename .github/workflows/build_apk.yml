@@ -117,7 +117,7 @@ jobs:
             --arg name "$APK_NAME" --argjson size "$SIZE" --arg sha "$SHA256" --arg url "$APK_URL" \
             '{schema:1, package:"com.nairo.app", version_name:$vn, version_code:$vc, min_sdk:$sdk,
               tag:$tag, published_at:$at, notes:$notes, force:false,
-              mirrors:["https://gh-proxy.com/"],
+              mirrors:["https://edgeone.gh-proxy.com/"],
               apk:{name:$name, size:$size, sha256:$sha, url:$url}}' > release/latest.json
           cat release/latest.json
 

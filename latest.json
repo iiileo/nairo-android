@@ -9,7 +9,7 @@
   "notes": "Release 1.4.7: 时间展示统一为 YYYY-MM-DD HH:mm:ss。",
   "force": false,
   "mirrors": [
-    "https://gh-proxy.com/"
+    "https://edgeone.gh-proxy.com/"
   ],
   "apk": {
     "name": "nairo-app-1.4.7-release.apk",

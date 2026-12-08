@@ -18,7 +18,7 @@ Android 收款监听端：读取微信 / 支付宝系统收款通知，解析金
 - 解析到有效金额后签名 `POST /app/push/{callback_id}`（`idem_key` + 失败出队重试）
 - 过滤营销文案、昨日汇总、金额 ≤ 0 等噪声
 - 前台保活：优先 WebSocket 心跳，失败回落 HTTP；隐藏无声视频 + 常亮降低 OEM 杀后台概率
-- Compose 时间线、绑定状态、识别规则查看、应用内检查更新（gh-proxy 加速可选）
+- Compose 时间线、绑定状态、识别规则查看、应用内检查更新（edgeone.gh-proxy 加速可选）
 
 包名：`com.nairo.app`（**请勿轻易修改**，否则无法覆盖升级、需重新授权与绑定）
 

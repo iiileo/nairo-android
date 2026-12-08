@@ -122,6 +122,20 @@ class PaymentHintParserTest {
     }
 
     @Test
+    fun captureAlipayDespiteMarketingFooterWithHuodong() {
+        // 支付宝收款正文常带「发起店铺充值活动」营销尾巴，不能被忽略词「活动」误杀
+        val v = PaymentHintParser.evaluate(
+            PaymentHintParser.Packages.ALIPAY,
+            "你已成功收款0.10元（老顾客消费）",
+            "已转入余额 发起店铺充值活动>>",
+            "",
+        )
+        assertTrue(v.matched)
+        assertEquals(MatchVerdict.Status.MATCHED, v.status)
+        assertEquals("0.10", v.amountHint)
+    }
+
+    @Test
     fun ignoreOtherApps() {
         assertFalse(
             PaymentHintParser.shouldCapture(

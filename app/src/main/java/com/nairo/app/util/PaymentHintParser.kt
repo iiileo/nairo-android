@@ -49,6 +49,15 @@ class PaymentHintParser @Inject constructor(
             }
         }
 
+        /** 标题单独即可判定为收款（用于抵消正文营销尾巴里的忽略词误伤）。 */
+        private fun titleLooksLikePayment(rules: AppMatchRules, title: String): Boolean {
+            if (title.isBlank()) return false
+            if (rules.matchKeywords.none { title.contains(it) }) return false
+            val amount = extractAmount(rules, title, "", "")?.trim().orEmpty()
+            val value = amount.toBigDecimalOrNull() ?: return false
+            return value > java.math.BigDecimal.ZERO
+        }
+
         /** 步骤 3+4：清洗后按顺序取金额原始字符串（不做 >0 判断）。 */
         fun extractAmount(rules: AppMatchRules, title: String, body: String, ticker: String): String? {
             var blob = listOf(title, body, ticker).joinToString(" ")
@@ -85,9 +94,9 @@ class PaymentHintParser @Inject constructor(
                 return MatchVerdict(false, MatchVerdict.Status.EMPTY, "标题、正文、ticker 均为空")
             }
 
-            // 1) 忽略关键词
+            // 1) 忽略关键词。标题本身已是明确收款（关键词+金额）时，不因正文营销尾巴误杀。
             val ignoreHit = rules.ignoreKeywords.firstOrNull { raw.contains(it) }
-            if (ignoreHit != null) {
+            if (ignoreHit != null && !titleLooksLikePayment(rules, title)) {
                 return MatchVerdict(
                     matched = false,
                     status = MatchVerdict.Status.IGNORED,

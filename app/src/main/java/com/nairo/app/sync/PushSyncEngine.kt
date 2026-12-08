@@ -99,6 +99,31 @@ class PushSyncEngine @Inject constructor(
         alarms.scheduleFlush(8_000L)
     }
 
+    /**
+     * 经心跳 WebSocket 把通知原文实时推到服务端 → Console。
+     * 每个已绑定设备各发一份（Console 按 raw_key 去重）。
+     */
+    suspend fun forwardDeviceNotify(event: NotificationEvent) {
+        val live = accounts.list()
+        if (live.isEmpty()) return
+        val payload = org.json.JSONObject()
+            .put("package_name", event.packageName)
+            .put("app_label", event.appLabel)
+            .put("title", event.title)
+            .put("body", event.body)
+            .put("ticker", event.ticker)
+            .put("posted_at", event.postedAt)
+            .put("channel", event.channelHint)
+            .put("amount_hint", event.amountHint.orEmpty())
+            .put("matched", event.matched)
+            .put("match_status", event.matchStatus)
+            .put("match_reason", event.matchReason)
+            .put("raw_key", event.rawKey)
+        for (acc in live) {
+            runCatching { heartbeatWs.ensureAndNotify(acc, payload) }
+        }
+    }
+
     private suspend fun tick() = wakeLock.withWakeSuspend(90_000L) {
         mutex.withLock {
             flushOutbox()

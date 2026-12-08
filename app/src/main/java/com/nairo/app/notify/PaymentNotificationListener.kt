@@ -72,6 +72,9 @@ class PaymentNotificationListener : NotificationListenerService() {
             val title = extras?.let { readTitle(it) }.orEmpty()
             val body = extras?.let { readBody(it) }.orEmpty()
             val ticker = notification?.tickerText?.toString().orEmpty()
+            // 支付宝常驻空壳通知：标题/正文/ticker 全空则丢弃（不入库、不上报 Console）
+            if (title.isBlank() && body.isBlank() && ticker.isBlank()) return
+
             val flags = notification?.flags ?: 0
             val ongoing = sbn.isOngoing || (flags and Notification.FLAG_ONGOING_EVENT) != 0
 
@@ -81,10 +84,6 @@ class PaymentNotificationListener : NotificationListenerService() {
                 if (ongoing) {
                     if (isNotEmpty()) append("；")
                     append("系统标记为常驻通知")
-                }
-                if (title.isBlank() && body.isBlank() && ticker.isBlank()) {
-                    if (isNotEmpty()) append("；")
-                    append("无标题/正文/ticker（仍展示）")
                 }
             }
             val event = NotificationEvent(
@@ -104,7 +103,11 @@ class PaymentNotificationListener : NotificationListenerService() {
 
             ensureScope()
             scope.launch {
-                if (d.repository.saveIfNew(event) && event.matched) {
+                val isNew = d.repository.saveIfNew(event)
+                if (!isNew) return@launch
+                // 实时推到 Console（非收款匹配也推，便于排查）
+                d.pushSync.forwardDeviceNotify(event)
+                if (event.matched) {
                     d.pushSync.enqueueFromEvent(event)
                 }
             }

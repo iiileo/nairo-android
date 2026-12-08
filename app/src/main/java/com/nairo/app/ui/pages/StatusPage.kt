@@ -175,7 +175,7 @@ fun StatusPage(
                     tint = AlipayBlue,
                     tileBackground = AlipaySoft,
                     title = "加速下载",
-                    detail = "通过 gh-proxy 加速，失败自动直连",
+                    detail = "通过 edgeone.gh-proxy 加速，失败自动直连",
                     trailing = { NSwitch(update.useMirror, update.onToggleMirror) },
                 )
             }
