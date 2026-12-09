@@ -1,20 +1,20 @@
 {
   "schema": 1,
   "package": "com.nairo.app",
-  "version_name": "1.4.8",
-  "version_code": 29,
+  "version_name": "1.4.9",
+  "version_code": 30,
   "min_sdk": 24,
-  "tag": "v1.4.8",
-  "published_at": "2026-12-08T16:07:42Z",
-  "notes": "Release 1.4.8: 过滤空通知并经 WS 实时推到 Console；修复「活动」误杀；加速改用 edgeone.gh-proxy.com。",
+  "tag": "v1.4.9",
+  "published_at": "2026-12-09T02:32:36Z",
+  "notes": "Release 1.4.9: 设备通知上报携带命中关键字，并在 WS 不可用时自动回落 HTTP 上报。",
   "force": false,
   "mirrors": [
     "https://edgeone.gh-proxy.com/"
   ],
   "apk": {
-    "name": "nairo-app-1.4.8-release.apk",
-    "size": 9808810,
-    "sha256": "08cc77cc432442e30ef8380dd7841a7b01abb80eac10f9ce752ddc0fdc560ba5",
-    "url": "https://github.com/iiileo/nairo-android/releases/download/v1.4.8/nairo-app-1.4.8-release.apk"
+    "name": "nairo-app-1.4.9-release.apk",
+    "size": 9808806,
+    "sha256": "d68a8bd0645844ebe6a56d72cf227edb5fb51791b079daaeb63c665ee4f730eb",
+    "url": "https://github.com/iiileo/nairo-android/releases/download/v1.4.9/nairo-app-1.4.9-release.apk"
   }
 }
