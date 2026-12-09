@@ -96,6 +96,35 @@ class NairoApiClient @Inject constructor(
         }
     }
 
+    /** 经 HTTP 上报设备通知入库（WS 不可用时的兜底通道，签名与心跳一致）。 */
+    fun deviceNotify(account: BoundAccount, payload: JSONObject): ApiResult {
+        val t = System.currentTimeMillis() / 1000
+        val nonce = "nt_${t}_${UUID.randomUUID().toString().take(8)}"
+        val sign = AppSigner.heartbeatSign(account.callbackId, t, nonce, account.secret)
+        val body = JSONObject()
+            .put("callback_id", account.callbackId)
+            .put("t", t)
+            .put("nonce", nonce)
+            .put("sign", sign)
+            .put("conn_type", "http")
+            .put("device_id", identity.id)
+        val keys = payload.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            body.put(k, payload.get(k))
+        }
+        val url = bindUrl(account.heartbeatUrl, account.baseUrl, "notify")
+        return postJson(url, body.toString()) { code, text ->
+            val obj = runCatching { JSONObject(text) }.getOrNull()
+            if (code in 200..299 && obj?.optBoolean("ok", false) == true) {
+                ApiResult(true, code, "ok")
+            } else {
+                val err = obj?.optString("error").orEmpty().ifBlank { "http_$code" }
+                ApiResult(false, code, err)
+            }
+        }
+    }
+
     /** 绑定/解绑接口结果。 */
     data class BindResult(
         val ok: Boolean,

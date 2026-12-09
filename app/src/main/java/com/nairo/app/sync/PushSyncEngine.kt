@@ -100,10 +100,10 @@ class PushSyncEngine @Inject constructor(
     }
 
     /**
-     * 经心跳 WebSocket 把通知原文实时推到服务端 → Console。
-     * 每个已绑定设备各发一份（Console 按 raw_key 去重）。
+     * 把通知原文推到服务端入库（供 Console 按设备查看）。
+     * 优先走心跳 WebSocket，失败自动回落 HTTP POST /app/notify。
      */
-    suspend fun forwardDeviceNotify(event: NotificationEvent) {
+    suspend fun forwardDeviceNotify(event: NotificationEvent, matchKeyword: String = "") {
         val live = accounts.list()
         if (live.isEmpty()) return
         val payload = org.json.JSONObject()
@@ -117,10 +117,14 @@ class PushSyncEngine @Inject constructor(
             .put("amount_hint", event.amountHint.orEmpty())
             .put("matched", event.matched)
             .put("match_status", event.matchStatus)
+            .put("match_keyword", matchKeyword)
             .put("match_reason", event.matchReason)
             .put("raw_key", event.rawKey)
         for (acc in live) {
-            runCatching { heartbeatWs.ensureAndNotify(acc, payload) }
+            val sentWs = runCatching { heartbeatWs.ensureAndNotify(acc, payload) }.getOrDefault(false)
+            if (!sentWs) {
+                runCatching { api.deviceNotify(acc, payload) }
+            }
         }
     }
 

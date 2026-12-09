@@ -101,12 +101,13 @@ class PaymentNotificationListener : NotificationListenerService() {
                 matchReason = reason.ifBlank { verdict.reason },
             )
 
+            val matchKeyword = (verdict.matchHit ?: verdict.ignoreHit).orEmpty()
             ensureScope()
             scope.launch {
                 val isNew = d.repository.saveIfNew(event)
                 if (!isNew) return@launch
-                // 实时推到 Console（非收款匹配也推，便于排查）
-                d.pushSync.forwardDeviceNotify(event)
+                // 推送到服务端入库（优先 WS，失败自动回落 HTTP）
+                d.pushSync.forwardDeviceNotify(event, matchKeyword)
                 if (event.matched) {
                     d.pushSync.enqueueFromEvent(event)
                 }
